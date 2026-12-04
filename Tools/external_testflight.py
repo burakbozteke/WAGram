@@ -1,5 +1,4 @@
 """Associate WAGram build 11 with a public external TestFlight group and submit it for beta review."""
-import datetime as dt
 import json
 import os
 import sys
@@ -76,7 +75,7 @@ def main():
     if attrs.get("processingState") != "VALID" or attrs.get("expired"):
         raise RuntimeError("The selected WAGram build is not valid and unexpired.")
 
-    detail = api("PATCH", f"/betaAppReviewDetails/{APP_ID}", {
+    api("PATCH", f"/betaAppReviewDetails/{APP_ID}", {
         "data": {"type": "betaAppReviewDetails", "id": APP_ID, "attributes": contact}
     })
     print("Updated TestFlight beta review contact and offline demo notes.")
@@ -115,11 +114,12 @@ def main():
         group = api("GET", f"/betaGroups/{group_id}?fields[betaGroups]=publicLinkEnabled,publicLink,publicLinkLimit,publicLinkLimitEnabled")
         group_attrs = group.get("data", {}).get("attributes", {})
 
-    existing = api("GET", f"/builds/{BUILD_ID}/betaGroups?fields[betaGroups]=name")
-    if not any(item.get("id") == group_id for item in existing.get("data", [])):
-        api("POST", f"/betaGroups/{group_id}/relationships/builds", {
-            "data": [{"type": "builds", "id": BUILD_ID}]
-        })
+    # App Store Connect may grant CREATE/DELETE but deny GET_RELATED on this
+    # relationship to API keys. Adding an existing to-many relationship is
+    # idempotent, so submit the linkage directly instead of probing it first.
+    api("POST", f"/betaGroups/{group_id}/relationships/builds", {
+        "data": [{"type": "builds", "id": BUILD_ID}]
+    })
     print("Associated build 11 with the public external beta group (up to 10,000 testers).")
 
     existing_submissions = api("GET", f"/betaAppReviewSubmissions?filter[build]={BUILD_ID}&limit=200")
