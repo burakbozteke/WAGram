@@ -13,6 +13,23 @@ APP_ID = "6832218872"
 BUILD_ID = "63cc3024-2f2c-4150-a8c8-695e98ccb165"
 GROUP_NAME = "WAGram External Beta"
 BASE = "https://api.appstoreconnect.apple.com/v1"
+BETA_DESCRIPTIONS = {
+    "tr": (
+        "WAGram, mevcut Telegram hesabınızla kullanılan bağımsız bir iPhone ve iPad istemcisidir. "
+        "Sohbetleri, hikâyeleri, sesli ve görüntülü aramaları, Türkçe/İngilizce arayüzü ve "
+        "VoiceOver erişilebilirlik özelliklerini test edin. Çevrimdışı demoyu açmak için "
+        "‘Başlayın’a dokunun, Telefon Numarası alanına +9995550001 yazıp Devam’ı seçin. "
+        "Demo SMS veya parola gerektirmez ve boş örnek listeler içerir. Canlı özellikler "
+        "için kendi Telegram hesabınız gerekir."
+    ),
+    "en-US": (
+        "WAGram is an independent iPhone and iPad client for existing Telegram accounts. "
+        "Test chats, stories, voice and video calls, the Turkish and English interfaces, "
+        "and VoiceOver accessibility features. To open the offline demo, choose Get Started, "
+        "enter +9995550001 in Phone Number, then choose Continue. The demo needs no SMS or "
+        "password and contains empty sample lists. Live features require your own Telegram account."
+    ),
+}
 
 
 def required(name):
@@ -68,6 +85,28 @@ def api(method, path, body=None):
         raise RuntimeError(f"App Store Connect API returned HTTP {error.code}: {detail}") from None
 
 
+def ensure_beta_descriptions():
+    query = urllib.parse.urlencode({"filter[app]": APP_ID, "limit": "200"})
+    localizations = api("GET", f"/betaAppLocalizations?{query}").get("data", [])
+    by_locale = {item.get("attributes", {}).get("locale"): item for item in localizations}
+    for locale, description in BETA_DESCRIPTIONS.items():
+        current = by_locale.get(locale)
+        if current:
+            localization_id = current["id"]
+            api("PATCH", f"/betaAppLocalizations/{localization_id}", {"data": {
+                "type": "betaAppLocalizations",
+                "id": localization_id,
+                "attributes": {"description": description},
+            }})
+        else:
+            api("POST", "/betaAppLocalizations", {"data": {
+                "type": "betaAppLocalizations",
+                "attributes": {"locale": locale, "description": description},
+                "relationships": {"app": {"data": {"type": "apps", "id": APP_ID}}},
+            }})
+    print("Saved Turkish and English TestFlight beta descriptions.")
+
+
 def main():
     build = api("GET", f"/builds/{BUILD_ID}?fields[builds]=processingState,expired,version")
     build_data = build.get("data", {})
@@ -79,6 +118,7 @@ def main():
         "data": {"type": "betaAppReviewDetails", "id": APP_ID, "attributes": contact}
     })
     print("Updated TestFlight beta review contact and offline demo notes.")
+    ensure_beta_descriptions()
 
     query = urllib.parse.urlencode({"filter[app]": APP_ID, "limit": "200"})
     groups = api("GET", f"/betaGroups?{query}").get("data", [])
