@@ -32,6 +32,10 @@ BETA_DESCRIPTIONS = {
 }
 SUPPORT_URL = "https://burakbozteke.com.tr/support?app=wagram"
 PRIVACY_URL = "https://burakbozteke.com.tr/apps/wagram/privacy"
+BETA_WHATS_NEW = {
+    "tr": "VoiceOver ile giriş, sohbet gezinmesi, sesli mesaj oynatma, bildirimler, sesli ve görüntülü arama ve grup görüşmesine katılma.",
+    "en-US": "Test VoiceOver navigation, chat browsing, audio message playback, notifications, voice and video calls, and joining group calls.",
+}
 
 
 def required(name):
@@ -120,6 +124,20 @@ def ensure_beta_descriptions():
     print("Saved Turkish and English TestFlight beta descriptions.")
 
 
+def ensure_build_localizations():
+    localizations = api("GET", f"/builds/{BUILD_ID}/betaBuildLocalizations?limit=200").get("data", [])
+    existing = {item.get("attributes", {}).get("locale") for item in localizations}
+    for locale, whats_new in BETA_WHATS_NEW.items():
+        if locale in existing:
+            continue
+        api("POST", "/betaBuildLocalizations", {"data": {
+            "type": "betaBuildLocalizations",
+            "attributes": {"locale": locale, "whatsNew": whats_new},
+            "relationships": {"build": {"data": {"type": "builds", "id": BUILD_ID}}},
+        }})
+    print("Ensured Turkish and English build test notes are present.")
+
+
 def main():
     build = api("GET", f"/builds/{BUILD_ID}?fields[builds]=processingState,expired,version")
     build_data = build.get("data", {})
@@ -132,6 +150,7 @@ def main():
     })
     print("Updated TestFlight beta review contact and offline demo notes.")
     ensure_beta_descriptions()
+    ensure_build_localizations()
 
     query = urllib.parse.urlencode({"filter[app]": APP_ID, "limit": "200"})
     groups = api("GET", f"/betaGroups?{query}").get("data", [])
