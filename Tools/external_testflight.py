@@ -30,6 +30,8 @@ BETA_DESCRIPTIONS = {
         "password and contains empty sample lists. Live features require your own Telegram account."
     ),
 }
+SUPPORT_URL = "https://burakbozteke.com.tr/support?app=wagram"
+PRIVACY_URL = "https://burakbozteke.com.tr/apps/wagram/privacy"
 
 
 def required(name):
@@ -96,12 +98,23 @@ def ensure_beta_descriptions():
             api("PATCH", f"/betaAppLocalizations/{localization_id}", {"data": {
                 "type": "betaAppLocalizations",
                 "id": localization_id,
-                "attributes": {"description": description},
+                "attributes": {
+                    "description": description,
+                    "feedbackEmail": contact["contactEmail"],
+                    "marketingUrl": SUPPORT_URL,
+                    "privacyPolicyUrl": PRIVACY_URL,
+                },
             }})
         else:
             api("POST", "/betaAppLocalizations", {"data": {
                 "type": "betaAppLocalizations",
-                "attributes": {"locale": locale, "description": description},
+                "attributes": {
+                    "locale": locale,
+                    "description": description,
+                    "feedbackEmail": contact["contactEmail"],
+                    "marketingUrl": SUPPORT_URL,
+                    "privacyPolicyUrl": PRIVACY_URL,
+                },
                 "relationships": {"app": {"data": {"type": "apps", "id": APP_ID}}},
             }})
     print("Saved Turkish and English TestFlight beta descriptions.")
